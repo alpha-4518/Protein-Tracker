@@ -1,0 +1,164 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Protein Tracker</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: one day at a time, scrollable day tabs on top, meal rows as compact cards, sticky total bar at the bottom, weekly bars below. */
+:root{
+  --bg:#f5f7f4; --surface:#ffffff; --fg:#17211b; --muted:#5d6b62; --line:#dde4de;
+  --accent:#1f7a4d; --accent-fg:#ffffff; --input:#fff6d6; --input-line:#e6cf7a; --good:#1f7a4d; --bar:#cfe6d8;
+  --font-body:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --font-head:"Space Grotesk","Inter",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0f1512; --surface:#18211c; --fg:#e8efe9; --muted:#9bab9f; --line:#27342c;
+  --accent:#4cc38a; --accent-fg:#06140d; --input:#2c2a14; --input-line:#7a6a22; --good:#4cc38a; --bar:#24443a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f1512; --surface:#18211c; --fg:#e8efe9; --muted:#9bab9f; --line:#27342c;
+  --accent:#4cc38a; --accent-fg:#06140d; --input:#2c2a14; --input-line:#7a6a22; --good:#4cc38a; --bar:#24443a; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:15px;line-height:1.4;
+  padding-block:16px 96px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1{font-family:var(--font-head);font-size:1.5rem;margin:0;text-wrap:balance}
+.sub{color:var(--muted);margin:2px 0 0;font-size:.875rem}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:0 0 auto;border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:999px;padding:8px 14px;font:inherit;font-weight:500;cursor:pointer}
+.tab[aria-selected="true"]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.tab .dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;margin-left:6px;opacity:.7}
+.rows{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
+.row{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;grid-template-columns:1fr auto;gap:8px 12px;align-items:center}
+.row.done{border-color:var(--good)}
+.meta{min-width:0}
+.time{font-size:.75rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.item{font-weight:600;overflow-wrap:anywhere}
+.per{font-size:.8rem;color:var(--muted)}
+.gain{text-align:right;font-family:var(--font-head);font-size:1.25rem;font-weight:700;font-variant-numeric:tabular-nums}
+.gain small{display:block;font-family:var(--font-body);font-size:.7rem;font-weight:400;color:var(--muted)}
+.qty{grid-column:1 / -1;display:flex;align-items:center;gap:8px}
+.qty label{font-size:.8rem;color:var(--muted)}
+.qty input{flex:1;min-width:0;background:var(--input);color:var(--fg);border:1px solid var(--input-line);border-radius:8px;padding:10px 12px;font:inherit;font-size:1rem;font-variant-numeric:tabular-nums}
+.qty input:focus-visible,.tab:focus-visible,.btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.unit{font-weight:600;min-width:3.2em}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);
+  padding-block:10px;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px));
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.bar-in{max-width:560px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.bar .lbl{font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-weight:600}
+.bar .tot{font-family:var(--font-head);font-size:1.6rem;font-weight:700;font-variant-numeric:tabular-nums}
+.btn{border:1px solid var(--line);background:transparent;color:var(--fg);border-radius:8px;padding:8px 12px;font:inherit;font-size:.875rem;cursor:pointer}
+h2{font-family:var(--font-head);font-size:1.1rem;margin:8px 0 0}
+.week{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
+.wk{display:grid;grid-template-columns:5.5em 1fr 4.2em;align-items:center;gap:10px;font-size:.9rem}
+.wk .track{height:10px;background:var(--bar);border-radius:999px;overflow:hidden}
+.wk .fill{height:100%;background:var(--accent);border-radius:999px;width:0}
+.wk .v{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.wsum{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding-top:10px;font-weight:600;font-variant-numeric:tabular-nums}
+.wsum span:last-child{text-align:right}
+@media (prefers-reduced-motion:no-preference){.fill{transition:width .3s}}
+</style>
+
+<div class="wrap">
+  <div>
+    <h1>Protein Tracker</h1>
+    <p class="sub">Yellow box-la nee sapta quantity-a mattum podu. Protein automatic-ah calculate aagum.</p>
+  </div>
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <ul class="rows" id="rows"></ul>
+  <div><button class="btn" id="reset" type="button">Indha naal clear pannu</button></div>
+  <h2>Indha vaaram</h2>
+  <ul class="week" id="week"></ul>
+  <div class="wsum"><span>Week total</span><span id="wtotal">0 g</span></div>
+  <div class="wsum"><span>Daily average</span><span id="wavg">0 g</span></div>
+</div>
+<div class="bar"><div class="bar-in">
+  <div><div class="lbl" id="barlbl">Protein earned today</div><div class="tot" id="tot">0 g</div></div>
+</div></div>
+
+<script>
+const DAYS=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+// time, item, unit label, protein grams per unit, per-unit text
+const FOODS=[
+ ["Morning","Milk","L",32,"32 g per L"],
+ ["Morning","Green gram (cooked)","g",0.07,"0.07 g per g"],
+ ["Breakfast","Light breakfast","serving",4,"4 g per serving"],
+ ["Morning","Boiled eggs","eggs",6,"6 g per egg"],
+ ["11 AM","Soya chunks (dry)","g",0.52,"0.52 g per g"],
+ ["1 PM","Rice + vegetables","serving",6,"6 g per serving"],
+ ["4:30 PM","Banana","banana",1,"1 g per banana"],
+ ["5 PM","Creatine","g",0,"0 g protein"],
+ ["7:15 PM","Boiled eggs","eggs",6,"6 g per egg"],
+ ["7:15 PM","Chicken (cooked)","g",0.29,"0.29 g per g"],
+ ["10 PM","Banana","banana",1,"1 g per banana"]
+];
+const KEY="protein-tracker-v1";
+let data={};
+try{data=JSON.parse(localStorage.getItem(KEY)||"{}")||{}}catch(e){data={}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}}
+let cur=new Date().getDay();
+const fmt=n=>(Math.round(n*10)/10).toString();
+function dayTotal(d){const x=data[DAYS[d]]||{};let s=0;FOODS.forEach((f,i)=>{const q=parseFloat(x[i]);if(q>0)s+=q*f[3]});return s}
+function renderTabs(){
+  const el=document.getElementById("tabs");el.innerHTML="";
+  DAYS.forEach((d,i)=>{
+    const b=document.createElement("button");b.className="tab";b.type="button";b.setAttribute("role","tab");
+    b.setAttribute("aria-selected",i===cur);b.textContent=d.slice(0,3);
+    if(dayTotal(i)>0){const s=document.createElement("span");s.className="dot";b.appendChild(s)}
+    b.onclick=()=>{cur=i;renderAll()};el.appendChild(b);
+  });
+}
+function renderRows(){
+  const ul=document.getElementById("rows");ul.innerHTML="";
+  const x=data[DAYS[cur]]||{};
+  FOODS.forEach((f,i)=>{
+    const li=document.createElement("li");li.className="row";
+    const q=x[i]??"";
+    li.innerHTML=`<div class="meta"><div class="time"></div><div class="item"></div><div class="per"></div></div>
+      <div class="gain"><span class="g">0</span> g<small>protein gained</small></div>
+      <div class="qty"><label for="q${i}">Evlo sapten</label><input id="q${i}" type="number" inputmode="decimal" min="0" step="any" placeholder="0"><span class="unit"></span></div>`;
+    li.querySelector(".time").textContent=f[0];
+    li.querySelector(".item").textContent=f[1];
+    li.querySelector(".per").textContent=f[4];
+    li.querySelector(".unit").textContent=f[2];
+    const inp=li.querySelector("input");inp.value=q;
+    const upd=()=>{
+      const v=parseFloat(inp.value);const g=v>0?v*f[3]:0;
+      li.querySelector(".g").textContent=fmt(g);li.classList.toggle("done",v>0);
+    };
+    upd();
+    inp.oninput=()=>{
+      data[DAYS[cur]]=data[DAYS[cur]]||{};data[DAYS[cur]][i]=inp.value;save();upd();renderTotals();
+    };
+    ul.appendChild(li);
+  });
+}
+function renderTotals(){
+  document.getElementById("tot").textContent=fmt(dayTotal(cur))+" g";
+  document.getElementById("barlbl").textContent="Protein earned · "+DAYS[cur];
+  const wk=document.getElementById("week");wk.innerHTML="";
+  const tots=DAYS.map((_,i)=>dayTotal(i));const max=Math.max(100,...tots);
+  tots.forEach((t,i)=>{
+    const li=document.createElement("li");li.className="wk";
+    li.innerHTML=`<span></span><div class="track"><div class="fill"></div></div><span class="v"></span>`;
+    li.children[0].textContent=DAYS[i];li.querySelector(".fill").style.width=(t/max*100)+"%";
+    li.querySelector(".v").textContent=fmt(t)+" g";wk.appendChild(li);
+  });
+  const sum=tots.reduce((a,b)=>a+b,0);
+  document.getElementById("wtotal").textContent=fmt(sum)+" g";
+  document.getElementById("wavg").textContent=fmt(sum/7)+" g";
+  renderTabs();
+}
+let armed=false,timer;
+const rb=document.getElementById("reset");
+rb.onclick=()=>{
+  if(!armed){armed=true;rb.textContent="Confirm: "+DAYS[cur]+" clear pannanuma? Marubadi tap pannu";
+    timer=setTimeout(()=>{armed=false;rb.textContent="Indha naal clear pannu"},4000);return}
+  clearTimeout(timer);armed=false;rb.textContent="Indha naal clear pannu";
+  delete data[DAYS[cur]];save();renderAll();
+};
+function renderAll(){renderRows();renderTotals()}
+renderAll();
+</script>
+
+</body></html>
